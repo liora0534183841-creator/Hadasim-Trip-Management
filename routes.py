@@ -106,6 +106,104 @@ def get_my_classroom():
         "students": results
     }), STATUS_OK
 
+@api_blueprint.route('/student/<id>', methods=['GET'])
+@teacher_required
+def get_student(id):
+    """Fetch specific student details."""
+    s = Student.query.get(id)
+    if not s:
+        return jsonify({"error": "Student not found"}), STATUS_NOT_FOUND
+    return jsonify({
+        "id": s.id,
+        "first_name": s.first_name,
+        "last_name": s.last_name,
+        "classroom": s.classroom,
+        "location": {"lat": s.latitude, "lng": s.longitude}
+    }), STATUS_OK
+
+@api_blueprint.route('/teacher/<id>', methods=['GET'])
+@teacher_required
+def get_teacher(id):
+    """Fetch specific teacher details."""
+    t = Teacher.query.get(id)
+    if not t:
+        return jsonify({"error": "Teacher not found"}), STATUS_NOT_FOUND
+    return jsonify({
+        "id": t.id,
+        "first_name": t.first_name,
+        "last_name": t.last_name,
+        "classroom": t.classroom,
+        "location": {"lat": t.latitude, "lng": t.longitude}
+    }), STATUS_OK
+
+@api_blueprint.route('/participants', methods=['GET'])
+@teacher_required
+def get_all_participants():
+    """Fetch all registered teachers and students."""
+    teachers = Teacher.query.all()
+    students = Student.query.all()
+    
+    return jsonify({
+        "teachers": [{
+            "id": t.id, 
+            "name": f"{t.first_name} {t.last_name}", 
+            "classroom": t.classroom
+        } for t in teachers],
+        "students": [{
+            "id": s.id, 
+            "name": f"{s.first_name} {s.last_name}", 
+            "classroom": s.classroom
+        } for s in students]
+    }), STATUS_OK@api_blueprint.route('/student/<id>', methods=['GET'])
+@teacher_required
+def get_student(id):
+    """Fetch specific student details."""
+    s = Student.query.get(id)
+    if not s:
+        return jsonify({"error": "Student not found"}), STATUS_NOT_FOUND
+    return jsonify({
+        "id": s.id,
+        "first_name": s.first_name,
+        "last_name": s.last_name,
+        "classroom": s.classroom,
+        "location": {"lat": s.latitude, "lng": s.longitude}
+    }), STATUS_OK
+
+@api_blueprint.route('/teacher/<id>', methods=['GET'])
+@teacher_required
+def get_teacher(id):
+    """Fetch specific teacher details."""
+    t = Teacher.query.get(id)
+    if not t:
+        return jsonify({"error": "Teacher not found"}), STATUS_NOT_FOUND
+    return jsonify({
+        "id": t.id,
+        "first_name": t.first_name,
+        "last_name": t.last_name,
+        "classroom": t.classroom,
+        "location": {"lat": t.latitude, "lng": t.longitude}
+    }), STATUS_OK
+
+@api_blueprint.route('/participants', methods=['GET'])
+@teacher_required
+def get_all_participants():
+    """Fetch all registered teachers and students."""
+    teachers = Teacher.query.all()
+    students = Student.query.all()
+    
+    return jsonify({
+        "teachers": [{
+            "id": t.id, 
+            "name": f"{t.first_name} {t.last_name}", 
+            "classroom": t.classroom
+        } for t in teachers],
+        "students": [{
+            "id": s.id, 
+            "name": f"{s.first_name} {s.last_name}", 
+            "classroom": s.classroom
+        } for s in students]
+    }), STATUS_OK
+
 @api_blueprint.route('/parent_view/<s_id>', methods=['GET'])
 def parent_view(s_id):
     """Public access for student location tracking."""
