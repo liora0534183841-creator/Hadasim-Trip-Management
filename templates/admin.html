@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <title>מערכת רישום - אדמין</title>
+    <style>
+        body { background: #1c1e21; color: white; font-family: sans-serif; display: flex; justify-content: center; padding-top: 50px; }
+        .card { background: #242526; padding: 30px; border-radius: 12px; width: 400px; box-shadow: 0 4px 15px rgba(0,0,0,0.5); border: 1px solid #4e4f50; }
+        h2 { color: #2e89ff; text-align: center; }
+        input, select, button { width: 100%; padding: 12px; margin-top: 15px; border-radius: 8px; border: 1px solid #4e4f50; box-sizing: border-box; }
+        input, select { background: #1c1e21; color: white; }
+        button { background: #42b72a; color: white; font-weight: bold; cursor: pointer; border: none; }
+        button:hover { background: #45bd62; }
+        .nav-link { display: block; text-align: center; margin-top: 25px; color: #2e89ff; text-decoration: none; font-weight: bold; border: 1px solid #2e89ff; padding: 10px; border-radius: 8px; transition: 0.3s; }
+        .nav-link:hover { background: #2e89ff; color: white; }
+    </style>
+</head>
+<body>
+    <div class="card">
+        <h2>רישום משתתפת חדשה</h2>
+        <select id="role">
+            <option value="" disabled selected>בחירת תפקיד</option>
+            <option value="student">תלמידה</option>
+            <option value="teacher">מורה</option>
+        </select>
+        
+        <input type="text" id="reg_id" placeholder="תעודת זהות">
+        <input type="text" id="reg_fname" placeholder="שם פרטי">
+        <input type="text" id="reg_lname" placeholder="שם משפחה">
+        
+        <select id="reg_class">
+            <option value="" disabled selected>בחירת כיתה</option>
+            <option value="V1">כיתה ו' 1</option>
+            <option value="V2">כיתה ו' 2</option>
+            <option value="V3">כיתה ו' 3</option>
+        </select>
+        
+        <button onclick="submitRegistration()">בצע רישום במערכת</button>
+        <a href="/" class="nav-link">מעבר למעקב במפה ←</a>
+    </div>
+
+    <script>
+        function submitRegistration() {
+            const role = document.getElementById('role').value;
+            if(!role) return alert("Select a role first");
+
+            const data = {
+                id: document.getElementById('reg_id').value,
+                first_name: document.getElementById('reg_fname').value,
+                last_name: document.getElementById('reg_lname').value,
+                classroom: document.getElementById('reg_class').value
+            };
+
+            // Logic: Classroom is mandatory only for students
+            const isStudent = role === 'student';
+            if(!data.id || !data.first_name || !data.last_name || (isStudent && !data.classroom)) {
+                alert("Please fill all required fields");
+                return;
+            }
+
+            fetch(isStudent ? '/add_student' : '/add_teacher', {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify(data)
+            })
+            .then(r => r.json())
+            .then(res => {
+                if(res.error) {
+                    alert("Error: " + res.error);
+                } else {
+                    alert("Success: " + res.message);
+                    location.reload(); // Quick reset
+                }
+            })
+            .catch(err => console.error("Network error:", err));
+        }
+    </script>
+</body>
+</html>

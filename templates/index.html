@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <title>Trip Monitoring System</title>
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <style>
+        body { margin: 0; font-family: sans-serif; background: #1c1e21; color: white; height: 100vh; display: flex; overflow: hidden; }
+        .sidebar { width: 360px; padding: 25px; background: #242526; display: flex; flex-direction: column; gap: 20px; box-shadow: 2px 0 10px rgba(0,0,0,0.5); z-index: 10; overflow-y: auto; }
+        #map { flex-grow: 1; background: #333; }
+        .card { background: #3a3b3c; padding: 20px; border-radius: 10px; border: 1px solid #4e4f50; }
+        h2, h3 { margin: 0 0 10px 0; color: #2e89ff; }
+        input, button { width: 100%; padding: 12px; margin-top: 10px; border-radius: 8px; border: none; box-sizing: border-box; font-size: 1rem; }
+        input { background: #1c1e21; color: white; border: 1px solid #4e4f50; }
+        button { background: #2e89ff; font-weight: bold; cursor: pointer; transition: 0.2s; color: white; }
+        button:hover { background: #4495ff; }
+        .btn-teacher { background: #8e44ad; }
+        .btn-parent { background: #f1c40f; color: black; }
+        .status { color: #45bd62; font-size: 0.9rem; font-weight: bold; margin-top: 10px; }
+        .data-table { width: 100%; border-collapse: collapse; margin-top: 15px; font-size: 0.85rem; }
+        .data-table th, .data-table td { padding: 10px; border-bottom: 1px solid #4e4f50; text-align: right; }
+        .danger { color: #ff4d4d; font-weight: bold; }
+        .name-label { background: white; border: 1px solid #333; border-radius: 4px; padding: 2px 6px; font-weight: bold; color: black; font-size: 11px; }
+    </style>
+</head>
+<body>
+    <div class="sidebar">
+        <h2>מערכת מעקב</h2>
+        <div class="card">
+            <h3>כניסה למערכת</h3>
+            <p style="font-size: 0.8rem; color: #b0b3b8;">הזינו תעודת זהות ובחרו סוג משתמש:</p>
+            <input type="text" id="userId" placeholder="מספר תעודת זהות">
+            <div style="display: flex; gap: 10px;">
+                <button class="btn-teacher" onclick="initSession('teacher')">מורה</button>
+                <button class="btn-parent" onclick="initSession('parent')">הורה</button>
+            </div>
+        </div>
+        <div id="teacher-panel" class="card" style="display:none; flex-grow:1; overflow-y:auto;">
+            <h3>רשימת תלמידות</h3>
+            <table class="data-table">
+                <thead><tr><th>שם</th><th>מרחק</th><th>סטטוס</th></tr></thead>
+                <tbody id="student-list-body"></tbody>
+            </table>
+        </div>
+        <div id="statusText" class="status"></div>
+    </div>
+    <div id="map"></div>
+
+    <script>
+        let map, syncInterval;
+        let activeMarkers = {};
+
+        // Custom marker icons
+        const iconSet = {
+            teacher: L.icon({ iconUrl: 'https://raw.githubusercontent.com/pointhi/leaflet-color-markers/master/img/marker-icon-2x-blue.png', iconSize: [25, 41], iconAnchor: [12, 41] }),
+            student: L.icon({ iconUrl: 'https://raw.githubusercontent.com/pointhi/leaflet-color-markers/master/img/marker-icon-2x-green.png', iconSize: [25, 41], iconAnchor: [12, 41] }),
+            danger: L.icon({ iconUrl: 'https://raw.githubusercontent.com/pointhi/leaflet-color-markers/master/img/marker-icon-2x-red.png', iconSize: [25, 41], iconAnchor: [12, 41] })
+        };
+
+        // Initialize Map
+        map = L.map('map').setView([31.5, 34.8], 9);
+        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png').addTo(map);
+
+        function initSession(role) {
+            const id = document.getElementById('userId').value;
+            if(!id) return alert("Valid ID required");
+            
+            if(syncInterval) clearInterval(syncInterval);
+            
+            if(role === 'teacher') {
+                fetch('/my_classroom', { headers: { 'Teacher-ID': id } })
+                .then(res => res.json()).then(data => {
+                    if(data.error) return alert("Teacher not found");
+                    document.getElementById('teacher-panel').style.display = 'block';
+                    document.getElementById('statusText').innerText = "● Teacher session active";
+                    syncInterval = setInterval(() => syncTeacherView(id), 5000);
+                    syncTeacherView(id);
+                });
+            } else {
+                fetch(`/parent_view/${id}`).then(res => res.json()).then(data => {
+                    if(data.error) return alert("Student not found");
+                    document.getElementById('teacher-panel').style.display = 'none';
+                    document.getElementById('statusText').innerText = "● Parent session active";
+                    syncInterval = setInterval(() => syncParentView(id), 5000);
+                    syncParentView(id);
+                });
+            }
+        }
+
+        function syncTeacherView(tId) {
+            fetch('/my_classroom', { headers: { 'Teacher-ID': tId } })
+            .then(res => res.json()).then(data => {
+                if(data.error) return;
+                
+                // Clear old markers
+                Object.values(activeMarkers).forEach(m => map.removeLayer(m));
+                activeMarkers = {};
+                
+                const tableBody = document.getElementById('student-list-body');
+                tableBody.innerHTML = '';
+
+                data.students.forEach(s => {
+                    if (s.location.lat) {
+                        const marker = L.marker([s.location.lat, s.location.lng], {icon: s.is_danger ? iconSet.danger : iconSet.student})
+                            .addTo(map).bindTooltip(s.name, {permanent: true, direction: 'top', className: 'name-label'});
+                        activeMarkers[s.id] = marker;
+                        
+                        tableBody.innerHTML += `
+                            <tr class="${s.is_danger ? 'danger' : ''}">
+                                <td>${s.name}</td>
+                                <td>${s.distance} km</td>
+                                <td>${s.is_danger ? 'חריג' : 'תקין'}</td>
+                            </tr>`;
+                    }
+                });
+                
+                if (data.teacher.location.lat) {
+                    activeMarkers['teacher'] = L.marker([data.teacher.location.lat, data.teacher.location.lng], {icon: iconSet.teacher})
+                        .addTo(map).bindTooltip("מורה", {permanent: true, direction: 'top', className: 'name-label'});
+                }
+            });
+        }
+
+        function syncParentView(sId) {
+            fetch(`/parent_view/${sId}`).then(res => res.json()).then(data => {
+                if(data.error) return;
+                Object.values(activeMarkers).forEach(m => map.removeLayer(m));
+                activeMarkers = {};
+                
+                if(data.location.lat) {
+                    const marker = L.marker([data.location.lat, data.location.lng])
+                        .addTo(map).bindTooltip(data.name, {permanent: true, direction: 'top', className: 'name-label'});
+                    activeMarkers[sId] = marker;
+                    map.setView([data.location.lat, data.location.lng], 15);
+                }
+            });
+        }
+    </script>
+</body>
+</html>
